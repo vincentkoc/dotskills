@@ -35,6 +35,7 @@ Do not use this skill to open unsupervised PRs against Mathlib. Do not use it to
 6. Claim or start work only after the pre-claim check is clean. Follow that project's claim protocol (comment to claim, `tools/oma.sh next`, and so on).
 7. Prove or formalize on a branch off a freshly fast-forwarded default branch. For `open-math-agents`, fetch and fast-forward the owner's fork `main` from upstream before branching; the fork can lag by hundreds of commits. Keep the change scoped: one problem, or a tight cluster of tests and variants, per PR.
 8. Check before opening a PR:
+   - Before freezing sources for a long kernel replay, include new Lean files in the whitespace check. Stage just the intended proof paths with `git add -- <paths>`, then run `git diff --cached --check -- <paths>`. If the files need to stay unstaged, check their contents directly. Plain `git diff --check` skips untracked files.
    - `lake build` the changed file(s).
    - No `sorry` or `admit` in changed declarations, unless the project is a statement repository and the leftover `sorry` is the intended open conjecture.
    - `#print axioms` of new proofs lists only `propext`, `Classical.choice`, and `Quot.sound`.
