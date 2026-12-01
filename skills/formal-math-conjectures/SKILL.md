@@ -10,7 +10,7 @@ metadata:
 
 ## Purpose
 
-Select an externally stated conjecture or variant. Use Lean to prove it, disprove it or give a direct reduction of that statement, then replay the result. Publish eligible work to the authorized notebook or host project.
+Select an unclaimed Lean 4 target, prove it or reduce it to a precise remaining question, and replay the result. Publish eligible work to the authorized notebook or host project.
 
 ## When to use
 
@@ -24,7 +24,7 @@ Do not use this skill to open unsupervised PRs against Mathlib. Do not use it to
 
 1. Use the requested cap, or start a small batch by default. An explicit request to keep working continually selects continuous mode. Start immediately and use the continuation rules below. Hold at most two Left to Solve leases across the campaign.
 2. Set up Lean 4 only if this machine does not already have a working toolchain. See Setup below. Read the selected host’s [commands and policies](references/projects.md).
-3. Prefer an owner-named project with eligible targets. Before choosing a problem, link the primary source and identify the exact question by page, conjecture number or public declaration. Check its hypotheses and quantifiers. A variant needs its own external statement. For a direct reduction, name the remaining obligation and show how it implies the requested conclusion (or yields a counterexample). A related estimate or an internally proposed refinement alone does not qualify.
+3. Prefer an owner-named project with eligible targets. Before choosing a problem, link the primary source and identify the exact question by page, conjecture number or public declaration. Check its hypotheses and quantifiers. Aim to solve it, disprove it or reduce it directly. A variant needs its own external statement. For a direct reduction, name the remaining obligation and show how it implies the requested conclusion (or yields a counterexample). A related estimate or an internally proposed refinement alone does not qualify.
 4. **Pre-claim check.** Skip the target if anyone already has a solution or an in-flight PR. Search all of:
    - Open *and* closed pull requests and issues in the *target* repository (title, declaration name, OEIS id, Erdős number, file path).
    - Left to Solve's [solved index and category fallback](references/projects.md#left-to-solve) and [Open Math Agents pull requests](https://github.com/lefttosolve2/open-math-agents/pulls). Search open and closed PRs by the paper ID or top-level problem name alone, newest update first, before adding method or subproblem terms. Repeat that broad search before publishing a claim that the target is open. A recent proof can precede its solved-index entry. A proof merged there counts as already solved, even when the same statement is still `sorry` upstream in `google-deepmind/formal-conjectures`. [formal-conjectures#8406](https://github.com/google-deepmind/formal-conjectures/pull/8406) duplicated statements already proved in open-math-agents; do not repeat that.
