@@ -40,7 +40,7 @@
     {
       "name": "formal-math-conjectures",
       "source": "./skills/formal-math-conjectures",
-      "description": "Select an unclaimed Lean 4 target, prove it or reduce it to a precise remaining question, and replay the result. Publish eligible work to the authorized notebook or host project.",
+      "description": "Work only on concrete contributions to Open Math Agents (`lefttosolve2/open-math-agents`), Google DeepMind (`google-deepmind/formal-conjectures`) or Left to Solve. Identify the host task and the kind of change its rules support before proof development. A publicly open, eligible task is sufficient unless the host requires a claim, lease or prior approval. Local branches and kernel replays serve that contribution. Private math research and personal proof publication are outside this workflow.",
       "install": "npx skills add https://github.com/vincentkoc/dotskills --skill formal-math-conjectures -y"
     },
     {
