@@ -71,6 +71,7 @@ second configuration generator competing with those owners.
 | `tmux-agent-lane-orchestrator` | Monitor tmux coding-agent lanes and produce evidence-backed manager summaries. | `npx skills add vincentkoc/dotskills --skill tmux-agent-lane-orchestrator -y` |
 | `tmux-lane-orchestrator` | Coordinate one tmux worker lane from its matching manager pane. | `npx skills add vincentkoc/dotskills --skill tmux-lane-orchestrator -y` |
 | `vincents-ci-optimization` | Measure CI cost and feedback time, then cut avoidable work while keeping required checks. | `npx skills add vincentkoc/dotskills --skill vincents-ci-optimization -y` |
+| `vincents-git-space-optimization` | Reduce Git object storage and worktree footprint while measuring time to useful agent feedback. | `npx skills add vincentkoc/dotskills --skill vincents-git-space-optimization -y` |
 | `x-release-post` | Draft an X release announcement from verified release notes, with a length check. | `npx skills add vincentkoc/dotskills --skill x-release-post -y` |
 | `formal-math-conjectures` | Lean for Open Math Agents, formal-conjectures and Left to Solve. | `npx skills add vincentkoc/dotskills --skill formal-math-conjectures -y` |
 
@@ -104,6 +105,7 @@ npx skills add vincentkoc/dotskills --skill semantic-slicing -y
 npx skills add vincentkoc/dotskills --skill tmux-agent-lane-orchestrator -y
 npx skills add vincentkoc/dotskills --skill tmux-lane-orchestrator -y
 npx skills add vincentkoc/dotskills --skill vincents-ci-optimization -y
+npx skills add vincentkoc/dotskills --skill vincents-git-space-optimization -y
 npx skills add vincentkoc/dotskills --skill x-release-post -y
 npx skills add vincentkoc/dotskills --skill formal-math-conjectures -y
 ```

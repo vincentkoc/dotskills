@@ -153,6 +153,12 @@
       "description": "Reduce CI cost and shorten feedback while keeping required checks."
     },
     {
+      "name": "vincents-git-space-optimization",
+      "source": "./skills/vincents-git-space-optimization",
+      "skills": "./",
+      "description": "Reduce Git storage and time to useful agent feedback while preserving history,"
+    },
+    {
       "name": "x-release-post",
       "source": "./skills/x-release-post",
       "skills": "./",
