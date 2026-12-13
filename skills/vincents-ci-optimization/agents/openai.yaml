@@ -1,0 +1,10 @@
+interface:
+  display_name: "Vincent's CI Optimization"
+  short_description: "Cut CI cost and latency while keeping required checks."
+  icon_small: "./assets/icon.jpg"
+  icon_large: "./assets/icon.jpg"
+  brand_color: "#111827"
+  default_prompt: "Use $vincents-ci-optimization to measure this repo's CI and identify the best changes that preserve required checks."
+
+policy:
+  allow_implicit_invocation: true

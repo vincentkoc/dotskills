@@ -147,6 +147,12 @@
       "description": "Act as the manager for one tmux worker lane. Keep visibility over the lane's panes, infer what each worker is doing from tmux and Codex logs, surface blockers, and give the operator short status summaries with concrete next actions."
     },
     {
+      "name": "vincents-ci-optimization",
+      "source": "./skills/vincents-ci-optimization",
+      "skills": "./",
+      "description": "Reduce CI cost and shorten feedback while keeping required checks."
+    },
+    {
       "name": "x-release-post",
       "source": "./skills/x-release-post",
       "skills": "./",

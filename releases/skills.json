@@ -140,6 +140,12 @@
       "install": "npx skills add https://github.com/vincentkoc/dotskills --skill tmux-lane-orchestrator -y"
     },
     {
+      "name": "vincents-ci-optimization",
+      "source": "./skills/vincents-ci-optimization",
+      "description": "Reduce CI cost and shorten feedback while keeping required checks.",
+      "install": "npx skills add https://github.com/vincentkoc/dotskills --skill vincents-ci-optimization -y"
+    },
+    {
       "name": "x-release-post",
       "source": "./skills/x-release-post",
       "description": "Turn a shipped release into a short X post, with an optional install reply, that matches the format of Vincent Koc's tokenjuice launch posts. Every claim comes from the release itself.",
