@@ -209,6 +209,13 @@ skills:
     tags: [ci, github-actions, testing, performance, runner-fleet]
     version: 0.1.0
 
+  - id: vincents-git-space-optimization
+    name: "Vincent's Git Space Optimization"
+    path: skills/vincents-git-space-optimization
+    source: local
+    tags: [git, worktrees, storage, ci, performance]
+    version: 0.1.0
+
   - id: x-release-post
     name: X Release Post
     path: skills/x-release-post

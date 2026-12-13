@@ -1,0 +1,10 @@
+interface:
+  display_name: "Vincent's Git Space Optimization"
+  short_description: "Reduce Git disk use and agent checkout time."
+  icon_small: "./assets/icon.jpg"
+  icon_large: "./assets/icon.jpg"
+  brand_color: "#111827"
+  default_prompt: "Use $vincents-git-space-optimization to audit this repo's Git storage and agent setup time, then rank safe improvements."
+
+policy:
+  allow_implicit_invocation: true
