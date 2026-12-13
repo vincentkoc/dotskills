@@ -4,10 +4,8 @@ interface:
   icon_small: "./assets/icon.jpg"
   icon_large: "./assets/icon.jpg"
   brand_color: "#111827"
-  default_prompt: >-
-    Use $formal-math-conjectures to identify a concrete Open Math Agents, DeepMind formal-conjectures or Left to Solve task.
-    Check its rules and duplicates, then verify the contribution against the pinned statement. Submit only when authorized.
-    Record verified external host events in solved-conjectures.
+  # yamllint disable-line rule:line-length
+  default_prompt: "Use $formal-math-conjectures to identify a concrete Open Math Agents, DeepMind formal-conjectures or Left to Solve task. Check its rules and duplicates, then verify the contribution against the pinned statement. Submit only when authorized. Record verified external host events in solved-conjectures."
 
 policy:
   allow_implicit_invocation: true
