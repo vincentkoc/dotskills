@@ -55,6 +55,51 @@ seven-day organization snapshots. Workload and runner mix changed. The result
 gives no isolated savings percentage for the selector and does not establish
 faster PR-to-merge delivery.
 
+## Reproduce the article's measurements
+
+- **Cost ledger.** Keep runtime minutes, billed units and estimated cost in
+  separate fields. The two reported seven-day windows were September 17
+  00:00 UTC to September 24 00:00 UTC, and November 6 09:00 UTC to November
+  13 09:00 UTC in 2026. The 30-day values multiply each window's daily
+  average by 30. Keep the equal 30-day comparison and the PR-only slice
+  as their own populations. Record the export date, since usage providers
+  may revise historical rows.
+  [Cost arithmetic](https://vincent.build/openclaw-ci-cost-reduction/#ledger)
+- **Feedback.** Choose one repository, workflow, event and UTC bucket.
+  Pin a reproducible sample before inspecting durations. The article
+  sampled up to 31 successful first attempts per week. Compute creation
+  through final non-skipped completion from all job pages of each attempt.
+  Report sample size and median and tail quantiles. Add failed, cancelled,
+  and open populations when the question is service quality across outcomes.
+  [Weekly method](https://vincent.build/openclaw-ci-cost-reduction/#weekly-method)
+- **Delivery.** Define the author or repository cohort and whether intervals
+  are bucketed by merge date. Join each PR's ready and draft transitions
+  before calculating its adjusted duration. Report open PRs separately and
+  label partial buckets. A comparison based on completed PRs is sensitive to
+  which PRs finished in that period.
+  [PR cohort method](https://vincent.build/openclaw-ci-cost-reduction/#flow-method)
+- **Test census.** Freeze revision, directories, file types and exclusion
+  rules. Count test files, support and implementation in the same
+  denominator. Compare net counts as well as percentages. A falling test
+  share can also result from implementation growth. A filename category
+  does not determine a test's runtime, coverage or value.
+  [Test-census method](https://vincent.build/openclaw-ci-cost-reduction/#test-census-method)
+
+For an individual GitHub Actions replay, fetch job pages by **run ID and
+attempt**. This read-only example emits one compact record per job. Set
+`repo`, `run_id` and `attempt` to the cohort values.
+
+```bash
+gh api --paginate "repos/$repo/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" \
+  --jq '.jobs[] | {id, name, status, conclusion, started_at, completed_at, labels}'
+```
+
+Retain workflow creation and step results separately. A scheduled start
+delay, a long final report job, and a slow test suite can produce the same
+elapsed time with different fixes.
+[GitHub job API](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt) ·
+[OpenClaw timing examples](https://vincent.build/openclaw-ci-cost-reduction/#feedback)
+
 ## Price the proposed rollout
 
 Apply the provider's billing rule to each whole job before summing. Include

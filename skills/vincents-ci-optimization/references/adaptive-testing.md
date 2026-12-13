@@ -67,6 +67,55 @@ failure-free sample says little about the true miss rate. Reject candidate
 tools that silently drop unanswered entries, accept stale evidence or lack
 support for a required runtime.
 
+## Replay a representative miss
+
+Use a controlled fixture change with a known pre-fix outcome. Suppose a shared
+JSON fixture is renamed and a test reads it directly from disk. Replay the
+exact rename against the planner with the existing dependency record. Expect
+a broad run if the old path or direct consumer is unresolved. Declare the
+read as an explicit dependency, replay again, and check that the owning test
+is selected and catches a deliberate fixture fault. Run the same check on each
+runtime for which you claim captured dependencies. Test missing and mismatched
+records through the real workflow and its required result.
+
+Publish a planned-versus-executed inventory for each replay. Mark baseline
+inventory entries precisely by file, configuration, and runtime. The
+three reported PR runs went from inventories of 4,018, 4,480, and 6,895
+entries to 15, 16, and 97 executions. These are samples of work avoided.
+Use runner logs and prices to measure a cost change.
+[4,018-entry run](https://github.com/openclaw/openclaw/actions/runs/42312466737) ·
+[4,480-entry run](https://github.com/openclaw/openclaw/actions/runs/42312163596) ·
+[6,895-entry run](https://github.com/openclaw/openclaw/actions/runs/42315120712)
+
+## Learn from the recorded pilot
+
+| Evidence problem | Reference |
+| --- | --- |
+| An interrupted shard never writes the final export. Capture inventory before execution. | [Early inventory snapshots](https://github.com/openclaw/openclaw/pull/191827) |
+| Dependency exports exceed the size bound. Preserve usable outcomes and mark the graph unavailable. | [Oversized export handling](https://github.com/openclaw/openclaw/pull/191931) |
+| Training accidentally sees the answer. Freeze scores before test execution. | [Pre-execution rankings](https://github.com/openclaw/openclaw/pull/192574) |
+| Shallow workers cannot recover the right base. Compute the comparison in preflight. | [Exact shadow diff](https://github.com/openclaw/openclaw/pull/192669) |
+| A shared graph encodes repeated paths many times. Qualify the encoding while keeping the same dependencies. | [Large-shard dependency records](https://github.com/openclaw/openclaw/pull/192704) |
+| Successful shadows lack real bugs. Capture bounded historical failure outcomes for method comparison. | [CLI regression audit observations](https://github.com/openclaw/openclaw/pull/198330) |
+
+Compare fault-level recall as well as test-level ranking. A high ranking AUC
+on planted mutations gives no production miss rate. With zero misses over
+independent faulty changes, a rough 95% upper miss-rate bound is three
+divided by that number of changes. Deduplicate episodes, validate the sample
+assumptions, and retain a full-run escape hatch. The OpenClaw article
+distinguishes its deployed deterministic planner, narrowly qualified Markdown
+reuse, and experimental learned scores.
+[OpenClaw's qualification limits](https://vincent.build/openclaw-ci-cost-reduction/#skip) ·
+[Mozilla's shadow-scheduler precedent](https://hacks.mozilla.org/2020/07/testing-firefox-more-efficiently-with-machine-learning/)
+
+For third-party selectors, test the actual installed version against a
+multi-project configuration, a stale graph and an intentionally incomplete
+answer. Distinguish a dependency that can change a test outcome from an
+ordering relationship between tasks. A tool that cannot represent a required
+runtime can still inform a pilot on another runtime. Keep unsupported cases
+on their existing path.
+[Historical tool comparison](https://vincent.build/openclaw-ci-cost-reduction/#tried)
+
 ## OpenClaw implementation
 
 - [Pinned workflow and retained checks](https://github.com/openclaw/openclaw/blob/a7d05c7af04aa17ac57c994da238d0c60f058ca6/.github/workflows/ci.yml)

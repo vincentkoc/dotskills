@@ -13,8 +13,10 @@ metadata:
 Reduce CI cost and shorten feedback while keeping required checks.
 Start with [Vincent Koc's CI write-up and technical
 appendix](https://vincent.build/openclaw-ci-cost-reduction/). Use its linked
-implementation to understand how the techniques fit together. Verify the target
-repository's current workflows before applying them.
+implementation to understand how the techniques fit together. Use the
+[article guide](references/article-guide.md) to find all seven techniques,
+interactive examples, measurement methods, and the PRs and runs behind them.
+Verify the target repository's current workflows before applying them.
 
 ## When to use
 

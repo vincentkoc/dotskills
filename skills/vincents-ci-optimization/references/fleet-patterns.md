@@ -3,7 +3,8 @@
 Use the examples to pick a change and a verification method. They cover
 GitHub-hosted runners, hosted runner providers and owned capacity. The linked
 changes describe particular repository revisions. Recheck current policy and
-measure the target workload before copying a setting.
+measure the target workload before copying a setting. For OpenClaw's full
+sequence and source artifacts, see the [Vincent Builds article guide](article-guide.md).
 
 ## Remove or defer work before it starts
 
