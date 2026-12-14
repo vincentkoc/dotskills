@@ -159,7 +159,11 @@ below for multiple PRs. Normal finish/release, worker and missing-checkout route
 still require merged proof before removal. Only an explicitly authorized
 foreground published-ready native route can remove a present checkout before
 merge; once its native admission passes, it need not wait for CI, review or merge.
-Use a fresh checkout from the published branch for later changes.
+For later changes to the same PR, verify its current published head and create a
+fresh task checkout from that commit. With GWT, use a new local continuation
+branch with a distinct managed path. The retired path stays recorded and cannot
+be enrolled again. Preserve the original branch and push the continuation
+explicitly to the verified PR head repository and branch.
 Current helpers include owner release in plain finish. If the installed helper
 still documents completion alone, include its supported `--release` option.
 Treat generic Codex Stop as turn-scoped attention only, never completion or release.
