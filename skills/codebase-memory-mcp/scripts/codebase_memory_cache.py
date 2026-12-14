@@ -1584,12 +1584,16 @@ def immutable_project_inventory(cache_dir: pathlib.Path) -> list[dict[str, Any]]
                 ).fetchall()
         except sqlite3.DatabaseError as error:
             raise SafetyError(f"cannot read immutable project identity: {path}: {error}") from error
+        fingerprints[path] = baseline
+        # CBM omits stores without a primary row, including shadow-only
+        # stores. Keep them in the physical inventory so they cannot drift.
+        if not primary:
+            continue
         if len(primary) != 1 or primary[0][0] != path.stem or not isinstance(primary[0][1], str):
             raise SafetyError(f"project identity does not match the deletion path: {path}")
         inventory.append(
             {"name": primary[0][0], "root_path": primary[0][1], "size_bytes": database["size"]}
         )
-        fingerprints[path] = baseline
     if entries != paths() or any(
         cache_fingerprint(path) != baseline or path_exists(pathlib.Path(f"{path}-journal"))
         for path, baseline in fingerprints.items()

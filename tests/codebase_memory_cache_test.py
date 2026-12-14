@@ -2358,6 +2358,12 @@ raise SystemExit(module.main())
         sqlite_file(activity)
         activity_wal = pathlib.Path(f"{activity}-wal")
         activity_wal.write_bytes(b"protected activity")
+        empty = self.cache / "empty.db"
+        with sqlite3.connect(empty) as connection:
+            connection.execute("CREATE TABLE projects (name TEXT, root_path TEXT)")
+            connection.execute("INSERT INTO projects VALUES ('fixture::missed', '/missing')")
+        connection.close()
+        empty_fingerprint = CBM.cache_fingerprint(empty)
         self.audit("--ephemeral-prefix", str(self.temp / "ephemeral"))
         paths = {
             project["name"]: self.cache / f"{project['name']}.db"
@@ -2386,6 +2392,7 @@ raise SystemExit(module.main())
             CBM.cache_fingerprint(paths[self.main_name]), baseline[self.main_name]
         )
         self.assertEqual(activity_wal.read_bytes(), b"protected activity")
+        self.assertEqual(CBM.cache_fingerprint(empty), empty_fingerprint)
         for name in (ephemeral, self.worktree_name):
             CBM.require_cache_absent(paths[name])
 
