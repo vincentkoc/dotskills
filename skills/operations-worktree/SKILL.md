@@ -140,14 +140,26 @@ removal requires current ownership and live-use checks, protection of unfinished
 work, and the repository's approved non-force procedure.
 
 Personal GWT completion applies only to explicitly enrolled `--finish-managed`
-worktrees. In the same turn you open or update a full PR or mark a draft ready,
-verify that the live PR is ready for review or merged and that its repository,
-actual target and published head match the task and checkout. A draft alone
-does not qualify for removal. Sign off a disposable checkout and complete
-native foreground closeout in that turn. Use `gwt finish --pr <full URL>` for a
-single PR and the appropriate dependency flags below for multiple PRs. Proceed
-when native admission passes without waiting for CI, review or merge. Use a fresh
-checkout from the published branch for later changes.
+worktrees. Before invoking finish, release or removal, verify current task and
+host authorization and that the deployed helper is qualified for that exact
+route. Keep report-only lifecycles report-only, without invoking finish, release
+or removal. Missing current authorization or qualification for the selected route
+retains the checkout without running a lifecycle command. A separately authorized
+native manual route has its own qualification and admission gates.
+Treat advertised options as capability discovery. Verify authorization and
+qualification separately.
+
+After those gates pass, in the same turn you open or update a full PR or mark a
+draft ready, verify that the live PR is ready for review or merged and that its
+repository, actual target and published head match the task and checkout. A draft
+alone does not qualify for removal. Sign off a disposable checkout and complete
+native foreground closeout only as its admitted route permits. Use
+`gwt finish --pr <full URL>` for a single PR and the appropriate dependency flags
+below for multiple PRs. Normal finish/release, worker and missing-checkout routes
+still require merged proof before removal. Only an explicitly authorized
+foreground published-ready native route can remove a present checkout before
+merge; once its native admission passes, it need not wait for CI, review or merge.
+Use a fresh checkout from the published branch for later changes.
 Current helpers include owner release in plain finish. If the installed helper
 still documents completion alone, include its supported `--release` option.
 Treat generic Codex Stop as turn-scoped attention only, never completion or release.
@@ -155,9 +167,13 @@ Treat generic Codex Stop as turn-scoped attention only, never completion or rele
 Foreground completion uses the native task-closeout owner; it does not require
 unattended-worker activation. Use `gwt release` for an already completed owner
 when supported. Every enrolled owner must complete and release against the same
-proof. For a present single-PR checkout, if only `pr-not-merged` remains and
-the selected helper advertises finalized removal, use
-`gwt rm <literal-path> --finalized` from the owning checkout.
+proof. `pr-not-merged` retains the checkout until a separately authorized native
+manual route admits its exact proof. For a present single-PR checkout, use
+`gwt rm <literal-path> --finalized` from the owning checkout
+only when separately authorized for the task and host, the deployed helper is
+qualified for that manual route, and its native contract admits the exact
+published-ready proof. No pins may remain and every owner must have released.
+Retain the checkout if native admission refuses.
 
 Keep an owner-scoped `gwt finish-pin --reason <reason>` while unfinished work
 or recovery needs the checkout. Only the pin's owner clears it with
@@ -169,14 +185,19 @@ For dependencies whose PRs all target the same final branch, use
 That route requires all declared PRs to merge at their recorded heads
 before removal.
 
-For a PR that targets another PR's published branch, check the selected
-`gwt help` for both `--stack-parent` and `--finalized`. If supported, repeat
+For a PR that targets another PR's published branch, apply the task and host
+authorization and deployed-helper qualification gates above to the selected route
+before invoking either `--stack-parent` or `--finalized`.
+Check the selected `gwt help` for both options as capability
+discovery only. When the separately authorized, qualified native route admits
+the exact published-ready proof, repeat
 `--stack-parent <full PR URL>` for each immediate parent in order through the
 actual final branch. The [native GWT closeout instructions](https://github.com/vincentkoc/dotfiles/blob/master/functions/gwt/README.md#completion-and-unattended-removal)
 give the full command. Native admission verifies the exact PR graph and
-published branch tips. Use the explicit foreground route from the owning
-checkout for a present checkout. The worker and missing-checkout closeout
-still require merged proof.
+published branch tips. Use the explicit foreground published-ready route from
+the owning checkout for a present checkout only with no pins and all owners
+released. Normal finish/release, worker and missing-checkout closeout still
+require merged proof before removal.
 If the selected helper lacks the required options or admission refuses,
 report the exact blocker. Preserve the PR graph and any actual checkout
 consumers. Do not retarget, omit a dependency, or bypass a native refusal to
@@ -279,26 +300,27 @@ stateDiagram-v2
     VerifyCheckoutAndDependencies --> DoTask: qualified
     VerifyCheckoutAndDependencies --> DoTask: code-only work can proceed
     VerifyCheckoutAndDependencies --> ReportBlocked: required execution unavailable
-    DoTask --> RecordFinish: enrolled checkout and matching PR work complete
+    DoTask --> ReportRetained: selected route report-only, missing current authorization or qualification
+    DoTask --> RecordFinish: enrolled, matching PR work complete, task and host authorized, deployed helper qualified
     DoTask --> CancelOwner: superseded or cancelled without matching PR
-    CancelOwner --> NativeCloseout: finalized manual route available
+    CancelOwner --> NativeCloseout: separately authorized and qualified finalized native route
     CancelOwner --> ReportRetained: native closeout unavailable or concrete blocker
-    RecordFinish --> ReportRetained: required native capability missing or concrete blocker
+    RecordFinish --> ReportRetained: report-only, required native capability missing or concrete blocker
     RecordFinish --> SignOffOwner: older helper requires explicit release
     RecordFinish --> EvaluateRelease: completion includes owner signoff
     SignOffOwner --> EvaluateRelease: supported explicit release
-    EvaluateRelease --> ReportRetained: pending proof, owners, pins or native guard
+    EvaluateRelease --> ReportRetained: report-only, pending proof, owners, pins or native guard
     EvaluateRelease --> ReportRemoved: qualified native removal verified
     EvaluateRelease --> ReportUnknown: incomplete removal or missing readback
-    EvaluateRelease --> NativeCloseout: present checkout, supported proof, all owners released, no pins
+    EvaluateRelease --> NativeCloseout: present checkout, separately authorized qualified manual route, exact published-ready proof admitted, all owners released, no pins
     DoTask --> ReportRetained: expected enrollment missing and recovery gates unmet
     DoTask --> RecoverCreationLock: unenrolled creation lock, exact approval and proof
     RecoverCreationLock --> ReportRemoved: recovery and non-force removal verified
     RecoverCreationLock --> ReportRetained: unsafe lock or concrete refusal
     RecoverCreationLock --> ReportUnknown: incomplete removal
-    DoTask --> NativeCloseout: ordinary or repository-native checkout
-    DoTask --> NativeCloseout: authorized finalized task, including disposable artifacts
-    NativeCloseout --> ReportCheckout: native lifecycle and current ownership checks
+    DoTask --> NativeCloseout: ordinary or repository-native checkout, authorized and qualified native route
+    DoTask --> NativeCloseout: authorized finalized task and qualified native route, including disposable artifacts
+    NativeCloseout --> ReportCheckout: native admission and current ownership checks pass
     NativeCloseout --> ReportRetained: concrete native admission blocker
     NativeCloseout --> ReportUnknown: incomplete removal or missing readback
     ReportBlocked --> [*]
