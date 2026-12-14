@@ -21,6 +21,28 @@ index export with a second source fetch.
 [Linux release fetch](https://github.com/openclaw/openclaw/pull/199993) ·
 [Sparse planner repair](https://github.com/openclaw/openclaw/pull/216182)
 
+## Resolve a remote ref before fetching source
+
+Crabpot's canary resolver checked out OpenClaw to read the commit ID for
+`main`. The resolver now uses `git ls-remote --exit-code --refs` against
+the trusted upstream and full `refs/heads/main` ref. It accepts one
+well-formed result for that ref, retries selected Git failures within
+a fixed budget, and passes the validated commit ID to the test matrix.
+The matrix checks out that exact commit and compares its local HEAD
+with the resolver output before testing.
+[Crabpot change](https://github.com/openclaw/crabpot/pull/1207) ·
+[Git reference lookup](https://git-scm.com/docs/git-ls-remote)
+
+The old resolver's checkout took 112 seconds in a hosted pull-request
+run. The first run on merged `main` resolved the ref in 2 seconds, and
+all three platform jobs passed their exact-revision check. These timings
+cover the resolver step. Use this pattern for jobs whose output is a
+commit ID. Jobs that inspect ancestry or file contents need the
+corresponding Git objects.
+[Baseline resolver](https://github.com/openclaw/crabpot/actions/runs/49167020145/job/151248809253) ·
+[Merged resolver](https://github.com/openclaw/crabpot/actions/runs/49253805398/job/151530261257) ·
+[Platform checks](https://github.com/openclaw/crabpot/actions/runs/49253805398)
+
 ## Match each scanner's checkout to its inputs
 
 ClawGrit Reports scoped its Actions checkout to workflow files, local helper
