@@ -66,6 +66,27 @@ def sqlite_file(path: pathlib.Path) -> int:
     return path.stat().st_size
 
 
+def wal_project(path: pathlib.Path, name: str, root: str, *, adr: bool = False) -> int:
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute(
+            "CREATE TABLE projects (name TEXT PRIMARY KEY, root_path TEXT NOT NULL)"
+        )
+        connection.executemany(
+            "INSERT INTO projects VALUES (?, ?)", ((name, root), (f"{name}::missed", root))
+        )
+        if adr:
+            connection.execute("CREATE TABLE project_summaries (summary TEXT)")
+            connection.execute("INSERT INTO project_summaries VALUES ('keep this decision')")
+        connection.commit()
+    finally:
+        connection.close()
+    pathlib.Path(f"{path}-wal").write_bytes(b"")
+    pathlib.Path(f"{path}-shm").write_bytes(bytes(32768))
+    return path.stat().st_size
+
+
 class ProjectInventoryTests(unittest.TestCase):
     @staticmethod
     def project(name: str) -> dict:
@@ -2072,6 +2093,9 @@ def current_maximum():
     with lock_path.open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         return int(maximum_path.read_text()) if maximum_path.exists() else 0
+if sys.argv[1:] == ["--version"]:
+    print("codebase-memory-mcp " + os.environ.get("FAKE_CBM_VERSION", "0.10.8"))
+    raise SystemExit(0)
 if sys.argv[1:3] == ["cli", "list_projects"]:
     payload = json.loads(state.read_text())
     event("list_projects")
@@ -2316,6 +2340,121 @@ raise SystemExit(module.main())
         )
         self.write_projects(self.projects)
         return missing
+
+    def qualify_wal_projects(self, *, adr_name: str | None = None) -> dict[str, str]:
+        for project in self.projects:
+            name = project["name"]
+            project["size_bytes"] = wal_project(
+                self.cache / f"{name}.db", name, project["root_path"], adr=name == adr_name
+            )
+        self.write_projects(self.projects)
+        return {**self.environment, "FAKE_CBM_VERSION": "0.12.1"}
+
+    def test_immutable_prune_leaves_wal_indexes_unchanged_until_native_delete(self) -> None:
+        ephemeral = "fixture-extra"
+        self.add_ephemeral_candidate(ephemeral)
+        environment = self.qualify_wal_projects()
+        activity = self.cache / "activity.db"
+        sqlite_file(activity)
+        activity_wal = pathlib.Path(f"{activity}-wal")
+        activity_wal.write_bytes(b"protected activity")
+        empty = self.cache / "empty.db"
+        with sqlite3.connect(empty) as connection:
+            connection.execute("CREATE TABLE projects (name TEXT, root_path TEXT)")
+            connection.execute("INSERT INTO projects VALUES ('fixture::missed', '/missing')")
+        connection.close()
+        empty_fingerprint = CBM.cache_fingerprint(empty)
+        self.audit("--ephemeral-prefix", str(self.temp / "ephemeral"))
+        paths = {
+            project["name"]: self.cache / f"{project['name']}.db"
+            for project in self.projects
+        }
+        baseline = {name: CBM.cache_fingerprint(path) for name, path in paths.items()}
+        calls = pathlib.Path(environment["FAKE_CBM_LIST_CALLS"])
+        audit_calls = calls.read_text()
+        dry_run = self.run_helper(
+            "cache-prune", "--manifest", str(self.manifest), env=environment
+        )
+        self.assertFalse(json.loads(dry_run.stdout)["applied"])
+        self.assertEqual(
+            {name: CBM.cache_fingerprint(path) for name, path in paths.items()}, baseline
+        )
+
+        result = self.apply(env=environment, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        applied = json.loads(result.stdout)
+        self.assertEqual(
+            {entry["name"] for entry in applied["verified_deleted"]},
+            {ephemeral, self.worktree_name},
+        )
+        self.assertEqual(calls.read_text(), audit_calls)
+        self.assertEqual(
+            CBM.cache_fingerprint(paths[self.main_name]), baseline[self.main_name]
+        )
+        self.assertEqual(activity_wal.read_bytes(), b"protected activity")
+        self.assertEqual(CBM.cache_fingerprint(empty), empty_fingerprint)
+        for name in (ephemeral, self.worktree_name):
+            CBM.require_cache_absent(paths[name])
+
+    def test_immutable_prune_stops_on_mismatched_internal_identity(self) -> None:
+        environment = self.qualify_wal_projects()
+        self.audit()
+        path = self.cache / f"{self.worktree_name}.db"
+        renamed = self.cache / "alias.db"
+        renamed.write_bytes(path.read_bytes())
+        result = self.apply(env=environment, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("identity does not match the deletion path", result.stderr)
+        self.assertFalse(self.deleted.exists())
+
+    def test_immutable_prune_checks_holders_before_reading_registry(self) -> None:
+        environment = {**self.qualify_wal_projects(), "FAKE_LSOF_STATUS": "0"}
+        self.audit()
+        path = self.cache / f"{self.worktree_name}.db"
+        (self.cache / "alias.db").write_bytes(path.read_bytes())
+        result = self.apply(env=environment, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("project DB is held", result.stderr)
+        self.assertFalse(self.deleted.exists())
+
+    def test_immutable_prune_preserves_inline_adr(self) -> None:
+        environment = self.qualify_wal_projects(adr_name=self.worktree_name)
+        self.audit()
+        result = self.apply(env=environment, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("contains ADR content", result.stderr)
+        self.assertFalse(self.deleted.exists())
+
+    def test_immutable_prune_still_blocks_sidecar_drift_during_final_holder_sweep(self) -> None:
+        environment = self.qualify_wal_projects()
+        self.audit()
+        sidecar = self.cache / f"{self.worktree_name}.db-shm"
+        result = self.apply(
+            env={
+                **environment,
+                "FAKE_LSOF_MUTATE_ON_CALL": "3",
+                "FAKE_LSOF_MUTATE_PATH": str(sidecar),
+                "FAKE_LSOF_MUTATE_ACTION": "touch",
+            },
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("during final holder sweep", result.stderr)
+        self.assertFalse(self.deleted.exists())
+
+    def test_prune_rejects_unqualified_delete_version_or_cache(self) -> None:
+        environment = self.qualify_wal_projects()
+        self.audit()
+        cases = (
+            ({"FAKE_CBM_VERSION": "9.9.9"}, "unsupported codebase-memory-mcp"),
+            ({"CBM_CACHE_DIR": str(self.temp / "other")}, "set CBM_CACHE_DIR"),
+        )
+        for overrides, reason in cases:
+            with self.subTest(reason=reason):
+                result = self.apply(env={**environment, **overrides}, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(reason, result.stderr)
+                self.assertFalse(self.deleted.exists())
 
     def test_prune_is_dry_run_by_default(self) -> None:
         self.audit()

@@ -19,6 +19,9 @@ import subprocess
 import sys
 import time
 import urllib.parse
+from collections.abc import Callable
+from contextlib import closing
+from functools import partial
 from typing import Any
 
 
@@ -33,6 +36,7 @@ DELETE_BATCH_MAX_CANDIDATES = 8
 DELETE_BATCH_TIMEOUT_SECONDS = 600
 PROJECT_PAGE_SIZE = 100
 PROJECT_MAX_PAGES = 1000
+CBM_0121_NONPROJECT_DATABASES = {"_config.db", "_cross_repo.db", "activity.db"}
 HOST_BLOCKING_REASONS = {
     "canonical_clone_not_full",
     "empty_root",
@@ -1542,6 +1546,62 @@ def db_path(cache_dir: pathlib.Path, project_name: str) -> pathlib.Path:
     return path
 
 
+def immutable_connection(path: pathlib.Path) -> sqlite3.Connection:
+    encoded_path = urllib.parse.quote(str(path), safe="/")
+    return sqlite3.connect(f"file:{encoded_path}?mode=ro&immutable=1", uri=True)
+
+
+def immutable_project_inventory(cache_dir: pathlib.Path) -> list[dict[str, Any]]:
+    # CBM 0.12.1 lists its per-project stores, and even identity-only listing
+    # opens them through SQLite's WAL index. Use the same primary-row identity
+    # from the main files while the immutable cleanup fingerprints are armed.
+    def paths() -> list[pathlib.Path]:
+        try:
+            return sorted(
+                path
+                for path in cache_dir.iterdir()
+                if path.suffix == ".db" and path.name not in CBM_0121_NONPROJECT_DATABASES
+            )
+        except OSError as error:
+            raise SafetyError(f"cannot enumerate project cache: {cache_dir}: {error}") from error
+
+    inventory = []
+    fingerprints = {}
+    entries = paths()
+    for path in entries:
+        baseline = cache_fingerprint(path)
+        database = baseline[path.name]
+        wal = baseline[f"{path.name}-wal"]
+        if database is None or path_exists(pathlib.Path(f"{path}-journal")):
+            raise SafetyError(f"project registry database has no stable main file: {path}")
+        if wal is not None and wal["size"]:
+            raise SafetyError(f"project WAL is nonzero: {path}-wal")
+        try:
+            with closing(immutable_connection(path)) as connection:
+                primary = connection.execute(
+                    "SELECT name, root_path FROM projects "
+                    "WHERE name <> '' AND instr(name, '::') = 0 LIMIT 2"
+                ).fetchall()
+        except sqlite3.DatabaseError as error:
+            raise SafetyError(f"cannot read immutable project identity: {path}: {error}") from error
+        fingerprints[path] = baseline
+        # CBM omits stores without a primary row, including shadow-only
+        # stores. Keep them in the physical inventory so they cannot drift.
+        if not primary:
+            continue
+        if len(primary) != 1 or primary[0][0] != path.stem or not isinstance(primary[0][1], str):
+            raise SafetyError(f"project identity does not match the deletion path: {path}")
+        inventory.append(
+            {"name": primary[0][0], "root_path": primary[0][1], "size_bytes": database["size"]}
+        )
+    if entries != paths() or any(
+        cache_fingerprint(path) != baseline or path_exists(pathlib.Path(f"{path}-journal"))
+        for path, baseline in fingerprints.items()
+    ):
+        raise SafetyError("project registry changed during immutable inventory")
+    return sorted(inventory, key=lambda project: project["name"])
+
+
 def cache_paths(path: pathlib.Path) -> list[pathlib.Path]:
     return [path, pathlib.Path(f"{path}-wal"), pathlib.Path(f"{path}-shm")]
 
@@ -1577,9 +1637,16 @@ def cache_fingerprint(path: pathlib.Path) -> dict[str, dict[str, int] | None]:
     return fingerprint
 
 
+def require_no_unreviewed_sidecars(path: pathlib.Path) -> None:
+    suffixes = ("-journal", ".adr.db", ".adr.db-wal", ".adr.db-shm", ".adr.db-journal")
+    if any(path_exists(pathlib.Path(f"{path}{suffix}")) for suffix in suffixes):
+        raise SafetyError(f"project cache has an ADR sidecar or rollback journal: {path}")
+
+
 def capture_cache_baseline(
     path: pathlib.Path, expected_size: int
 ) -> dict[str, dict[str, int] | None]:
+    require_no_unreviewed_sidecars(path)
     fingerprint = cache_fingerprint(path)
     database = fingerprint[path.name]
     if database is None:
@@ -1614,15 +1681,15 @@ def validate_database(
             f"project cache fingerprint changed before validation: {path.name}"
         )
     try:
-        encoded_path = urllib.parse.quote(str(path), safe="/")
-        connection = sqlite3.connect(
-            f"file:{encoded_path}?mode=ro&immutable=1",
-            uri=True,
-        )
-        try:
+        with closing(immutable_connection(path)) as connection:
             row = connection.execute("PRAGMA quick_check").fetchone()
-        finally:
-            connection.close()
+            adr_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='project_summaries'"
+            ).fetchone()
+            if adr_table is not None and connection.execute(
+                "SELECT 1 FROM project_summaries LIMIT 1"
+            ).fetchone() is not None:
+                raise SafetyError(f"project cache contains ADR content: {path}")
     except sqlite3.DatabaseError as error:
         raise SafetyError(f"project DB is corrupt: {path}: {error}") from error
     if not row or row[0] != "ok":
@@ -1845,6 +1912,7 @@ def require_fingerprints(
 ) -> None:
     for candidate in candidates:
         path = db_path(cache_dir, candidate["name"])
+        require_no_unreviewed_sidecars(path)
         if cache_fingerprint(path) != fingerprints[candidate["name"]]:
             raise SafetyError(
                 f"project cache fingerprint changed {phase}: {candidate['name']}"
@@ -2210,6 +2278,7 @@ def execute_delete_batch(
     protected_projects: dict[str, dict[str, Any]] | None = None,
     home: pathlib.Path | None = None,
     platform: str | None = None,
+    read_projects: Callable[[], list[dict[str, Any]]] | None = None,
 ) -> tuple[
     list[dict[str, Any]],
     list[dict[str, Any]],
@@ -2224,7 +2293,14 @@ def execute_delete_batch(
         {} if protected_projects is None else protected_projects
     )
     deadline = time.monotonic() + DELETE_BATCH_TIMEOUT_SECONDS
-    projects = list_projects(binary)
+    read_inventory = read_projects or partial(list_projects, binary)
+    require_fingerprints(
+        cache_dir=cache_dir,
+        candidates=candidates,
+        fingerprints=fingerprints,
+        phase="before deletion batch",
+    )
+    projects = read_inventory()
     validate_snapshot(expected_snapshot, projects)
     for candidate in candidates:
         revalidate_candidate(
@@ -2286,7 +2362,7 @@ def execute_delete_batch(
                 f"{candidate['name']}"
             )
 
-    projects = list_projects(binary)
+    projects = read_inventory()
     validate_snapshot(expected_snapshot, projects)
     registered = {project["name"] for project in projects}
     for candidate in relationship_candidates:
@@ -2354,7 +2430,7 @@ def execute_delete_batch(
         )
 
     try:
-        projects = list_projects(binary)
+        projects = read_inventory()
     except SafetyError as error:
         failed.update(launched)
         ambiguous.update(launched)
@@ -2481,6 +2557,8 @@ def preflight_candidates(
     protected_projects: dict[str, dict[str, Any]] | None = None,
     home: pathlib.Path | None = None,
     platform: str | None = None,
+    read_projects: Callable[[], list[dict[str, Any]]] | None = None,
+    initial_projects: list[dict[str, Any]] | None = None,
 ) -> tuple[
     dict[str, dict[str, dict[str, int] | None]],
     str | None,
@@ -2489,8 +2567,9 @@ def preflight_candidates(
     protected_projects = (
         {} if protected_projects is None else protected_projects
     )
+    read_inventory = read_projects or partial(list_projects, binary)
     for candidate in candidates:
-        projects = list_projects(binary)
+        projects = initial_projects if initial_projects is not None else read_inventory()
         validate_snapshot(expected_snapshot, projects)
         revalidate_candidate(
             candidate,
@@ -2526,6 +2605,8 @@ def preflight_candidates(
         fingerprints=fingerprints,
         phase="during the before-holder sweep",
     )
+    if initial_projects is not None:
+        validate_snapshot(expected_snapshot, read_inventory())
     for candidate in candidates:
         path = db_path(cache_dir, candidate["name"])
         validate_database(path, fingerprints[candidate["name"]])
@@ -2686,7 +2767,26 @@ def prune(args: argparse.Namespace) -> int:
                 f"manifest ephemeral prefix is not normalized: {value}"
             )
         prefixes.append(normalized)
-    projects = list_projects(binary)
+    read_projects = partial(list_projects, binary)
+    initial_projects = None
+    if eligible_candidates:
+        version = run([binary, "--version"], timeout=10).stdout.strip()
+        if version == "codebase-memory-mcp 0.12.1":
+            # The native delete must resolve to the same cache scanned here.
+            native_cache = pathlib.Path(
+                os.environ.get("CBM_CACHE_DIR")
+                or home / ".cache" / "codebase-memory-mcp"
+            ).resolve()
+            if cache_dir != native_cache:
+                raise SafetyError("set CBM_CACHE_DIR to the reviewed project cache")
+            read_projects = partial(immutable_project_inventory, cache_dir)
+            # Use the reviewed rows provisionally to select and sweep exact
+            # paths. Verify the whole registry before opening candidates for
+            # integrity checks, rather than bypassing the holder order.
+            initial_projects = payload["snapshot"]
+        elif version not in {"codebase-memory-mcp 0.10.8", "codebase-memory-mcp 0.13.0"}:
+            raise SafetyError(f"unsupported codebase-memory-mcp cache-prune version: {version!r}")
+    projects = initial_projects if initial_projects is not None else read_projects()
     validate_snapshot(payload["snapshot"], projects)
     if payload["blockers"] and not args.allow_blocked_manifest:
         reasons = sorted({item["reason"] for item in payload["blockers"]})
@@ -2717,6 +2817,8 @@ def prune(args: argparse.Namespace) -> int:
         protected_projects=protected_projects,
         home=home,
         platform=sys.platform,
+        read_projects=read_projects,
+        initial_projects=initial_projects,
     )
     execution_summary = candidate_execution_summary(
         manifest_candidates=payload["candidates"],
@@ -2775,6 +2877,7 @@ def prune(args: argparse.Namespace) -> int:
                     protected_projects=protected_projects,
                     home=home,
                     platform=sys.platform,
+                    read_projects=read_projects,
                 )
             except DeleteBatchError as error:
                 outcomes = merge_outcome_reports(outcomes, error.report)
