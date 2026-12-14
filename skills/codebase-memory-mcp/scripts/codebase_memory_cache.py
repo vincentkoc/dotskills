@@ -2769,9 +2769,10 @@ def prune(args: argparse.Namespace) -> int:
         prefixes.append(normalized)
     read_projects = partial(list_projects, binary)
     initial_projects = None
-    if eligible_candidates:
-        version = run([binary, "--version"], timeout=10).stdout.strip()
-        if version == "codebase-memory-mcp 0.12.1":
+    version = run([binary, "--version"], timeout=10).stdout.strip()
+    if version == "codebase-memory-mcp 0.12.1":
+        read_projects = partial(immutable_project_inventory, cache_dir)
+        if eligible_candidates:
             # The native delete must resolve to the same cache scanned here.
             native_cache = pathlib.Path(
                 os.environ.get("CBM_CACHE_DIR")
@@ -2779,13 +2780,14 @@ def prune(args: argparse.Namespace) -> int:
             ).resolve()
             if cache_dir != native_cache:
                 raise SafetyError("set CBM_CACHE_DIR to the reviewed project cache")
-            read_projects = partial(immutable_project_inventory, cache_dir)
             # Use the reviewed rows provisionally to select and sweep exact
             # paths. Verify the whole registry before opening candidates for
             # integrity checks, rather than bypassing the holder order.
             initial_projects = payload["snapshot"]
-        elif version not in {"codebase-memory-mcp 0.10.8", "codebase-memory-mcp 0.13.0"}:
-            raise SafetyError(f"unsupported codebase-memory-mcp cache-prune version: {version!r}")
+    elif eligible_candidates and version not in {
+        "codebase-memory-mcp 0.10.8", "codebase-memory-mcp 0.13.0"
+    }:
+        raise SafetyError(f"unsupported codebase-memory-mcp cache-prune version: {version!r}")
     projects = initial_projects if initial_projects is not None else read_projects()
     validate_snapshot(payload["snapshot"], projects)
     if payload["blockers"] and not args.allow_blocked_manifest:
