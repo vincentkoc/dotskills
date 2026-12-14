@@ -2407,6 +2407,58 @@ raise SystemExit(module.main())
         self.assertIn("identity does not match the deletion path", result.stderr)
         self.assertFalse(self.deleted.exists())
 
+    def assert_immutable_noop_prune(self, *, protect: tuple[str, ...] = ()) -> None:
+        environment = self.qualify_wal_projects()
+        self.audit()
+        paths = [self.cache / f"{project['name']}.db" for project in self.projects]
+        baseline = {path.name: CBM.cache_fingerprint(path) for path in paths}
+        calls = pathlib.Path(environment["FAKE_CBM_LIST_CALLS"])
+        audit_calls = calls.read_text()
+        environment.update(
+            CBM_CACHE_DIR=str(self.temp / "other-native-cache"),
+            FAKE_CBM_MUTATE_ON_LIST_CALL=str(int(audit_calls) + 1),
+            FAKE_CBM_MUTATE_PATH=f"{paths[0]}-shm",
+        )
+        for apply in (False, True):
+            args = [
+                "cache-prune", "--manifest", str(self.manifest),
+                "--cache-dir", str(self.cache),
+            ]
+            for name in protect:
+                args.extend(("--protect-candidate", name))
+            if apply:
+                args.append("--apply")
+            result = self.run_helper(*args, env=environment, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["applied"], apply)
+            self.assertEqual(calls.read_text(), audit_calls)
+            self.assertEqual(
+                {path.name: CBM.cache_fingerprint(path) for path in paths}, baseline
+            )
+            self.assertFalse(self.deleted.exists())
+            self.assertFalse(self.lsof_calls.exists())
+
+    def test_immutable_prune_all_protected_keeps_inventory_read_only(self) -> None:
+        self.assert_immutable_noop_prune(protect=(self.worktree_name,))
+
+    def test_immutable_prune_without_candidates_still_checks_live_inventory(self) -> None:
+        self.projects = [self.projects[0]]
+        (self.cache / f"{self.worktree_name}.db").unlink()
+        self.write_projects(self.projects)
+        self.assert_immutable_noop_prune()
+        connection = sqlite3.connect(self.cache / f"{self.main_name}.db")
+        try:
+            connection.execute("UPDATE projects SET root_path = '/changed-root'")
+            connection.commit()
+        finally:
+            connection.close()
+        result = self.apply(
+            env={**self.environment, "FAKE_CBM_VERSION": "0.12.1"}, check=False
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("manifest drift", result.stderr)
+        self.assertFalse(self.deleted.exists())
+
     def test_immutable_prune_checks_holders_before_reading_registry(self) -> None:
         environment = {**self.qualify_wal_projects(), "FAKE_LSOF_STATUS": "0"}
         self.audit()
