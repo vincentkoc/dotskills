@@ -21,6 +21,33 @@ index export with a second source fetch.
 [Linux release fetch](https://github.com/openclaw/openclaw/pull/199993) ·
 [Sparse planner repair](https://github.com/openclaw/openclaw/pull/216182)
 
+## Match each scanner's checkout to its inputs
+
+ClawGrit Reports scoped its Actions checkout to workflow files, local helper
+scripts, and action manifests at any depth. Its JavaScript/TypeScript job
+kept the tree by default and skipped two benchmark payload names at
+paths owned by the report producer. The pinned extractor selects specific JSON
+configuration names. The sources here read the dispatch workflow and GitHub event
+data. For JavaScript/TypeScript, Git's matcher confirmed that the rules omitted
+1,014 files totaling 9.39 GB of logical checkout input. The rules also kept
+source inside directories with those same names.
+[Actions change](https://github.com/openclaw/clawgrit-reports/pull/78) ·
+[JavaScript/TypeScript change](https://github.com/openclaw/clawgrit-reports/pull/79) ·
+[Pinned extractor](https://github.com/github/codeql/blob/codeql-cli/v2.27.6/javascript/extractor/src/com/semmle/js/extractor/AutoBuild.java#L381)
+
+| CodeQL job | Scheduled checkout before | First scheduled checkout after |
+| --- | ---: | ---: |
+| Actions | 98 s | 2 s |
+| JavaScript/TypeScript | 93 s | 8 s |
+
+Both scheduled runs used CodeQL 2.27.6. Each job extracted the same paths,
+ran the same queries, and uploaded the same analysis category and rule
+count. When testing a sparse checkout for a scanner, compare completed
+extraction paths and query IDs along with checkout time. Report logical
+input bytes separately from network transfer and physical disk usage.
+[Scheduled baseline](https://github.com/openclaw/clawgrit-reports/actions/runs/49067453200) ·
+[Scheduled result](https://github.com/openclaw/clawgrit-reports/actions/runs/49213936801)
+
 ## Make a one-line edit cheap to prove
 
 A warm Crabbox lease still waited while local setup copied and hashed the
