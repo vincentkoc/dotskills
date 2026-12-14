@@ -139,38 +139,48 @@ Ordinary and repository-native checkouts keep their existing authorized lifecycl
 removal requires current ownership and live-use checks, protection of unfinished
 work, and the repository's approved non-force procedure.
 
-For a finalized checkout with no remaining use, complete its native foreground
-closeout. The manual finalized route below remains available for cancelled,
-superseded, or no-PR work and for explicitly disposable artifacts. Finish/release
-is not an extra gate before that manual route.
-
 Personal GWT completion applies only to explicitly enrolled `--finish-managed`
-worktrees. Record the current owner's completed work promptly with
-`gwt finish --pr <full URL>`, even if the PR has not merged.
+worktrees. In the same turn you open or update a full PR or mark a draft ready,
+verify that the live PR is ready for review or merged and that its repository,
+actual target and published head match the task and checkout. A draft alone
+does not qualify for removal. Sign off a disposable checkout and complete
+native foreground closeout in that turn. Use `gwt finish --pr <full URL>` for a
+single PR and the appropriate dependency flags below for multiple PRs. Proceed
+when native admission passes without waiting for CI, review or merge. Use a fresh
+checkout from the published branch for later changes.
 Current helpers include owner release in plain finish. If the installed helper
 still documents completion alone, include its supported `--release` option.
 Treat generic Codex Stop as turn-scoped attention only, never completion or release.
 
 Foreground completion uses the native task-closeout owner; it does not require
 unattended-worker activation. Use `gwt release` for an already completed owner
-when supported, or the advertised finalized manual route. Keep a recovery pin
-while another task still needs the checkout.
-Every enrolled owner, including the creator, must complete and release against
-the same proof. A finished fix or feature can be removed as soon as its exact
-PR head has merged into the final target and native admission passes; age adds no delay.
+when supported. Every enrolled owner must complete and release against the same
+proof. For a present single-PR checkout, if only `pr-not-merged` remains and
+the selected helper advertises finalized removal, use
+`gwt rm <literal-path> --finalized` from the owning checkout.
 
-For stacks, first record an owner-scoped `gwt finish-pin --reason <reason>`
-while upper work or recovery still needs the checkout. Then record completion
-with `--target <final branch>` when needed and repeat `--wait-for <full PR URL>`
-for every dependent PR. Each declared PR must target that same final branch;
-they need not be merged to record completion. Only the pin's owner clears it
-with `gwt finish-unpin --reason <reason>` once resolved; owners must release
-afresh afterwards. All declared PRs must merge at their recorded heads before
-removal; open or closed-unmerged PRs retain the checkout.
+Keep an owner-scoped `gwt finish-pin --reason <reason>` while unfinished work
+or recovery needs the checkout. Only the pin's owner clears it with
+`gwt finish-unpin --reason <reason>` when that need ends. Owners must release
+afresh afterwards.
 
-If an upper PR targets another stack branch, keep its dependency and pin,
-and report the checkout retained until the stack is retargeted or restacked
-to the actual final branch. Do not fake `--target` or omit `--wait-for` to pass finish.
+For dependencies whose PRs all target the same final branch, use
+`--target <final branch>` as needed and repeat `--wait-for <full PR URL>`.
+That route requires all declared PRs to merge at their recorded heads
+before removal.
+
+For a PR that targets another PR's published branch, check the selected
+`gwt help` for both `--stack-parent` and `--finalized`. If supported, repeat
+`--stack-parent <full PR URL>` for each immediate parent in order through the
+actual final branch. The [native GWT closeout instructions](https://github.com/vincentkoc/dotfiles/blob/master/functions/gwt/README.md#completion-and-unattended-removal)
+give the full command. Native admission verifies the exact PR graph and
+published branch tips. Use the explicit foreground route from the owning
+checkout for a present checkout. The worker and missing-checkout closeout
+still require merged proof.
+If the selected helper lacks the required options or admission refuses,
+report the exact blocker. Preserve the PR graph and any actual checkout
+consumers. Do not retarget, omit a dependency, or bypass a native refusal to
+remove a checkout.
 
 Resume before further use. `gwt resume`, `gwt cd`, reuse through `gwt new`,
 and sparse-profile changes invalidate prior completion and releases.
@@ -185,9 +195,9 @@ pending merges and departure. Installing source or reporting release capability
 does not activate deletion or prove removal readiness.
 The wrapper parks only its own shell; checkout/admin CWD, FD or mapped holders
 still block removal. Preserve native guard failures and their exact reasons.
-Until a pending consumer is installed, retry the scoped native closeout from
-the owning checkout after the merge or holder condition clears; do not describe
-that retry as scheduled.
+After the recorded condition clears, use the scoped native retry command from
+the owning checkout. Describe a retry as scheduled only when an installed
+consumer owns it.
 
 If a checkout expected to be finish-managed reports `not-enrolled`, retain it and diagnose the discrepancy.
 The creation-lock exception below applies only after that diagnosis.
@@ -273,14 +283,14 @@ stateDiagram-v2
     DoTask --> CancelOwner: superseded or cancelled without matching PR
     CancelOwner --> NativeCloseout: finalized manual route available
     CancelOwner --> ReportRetained: native closeout unavailable or concrete blocker
-    RecordFinish --> ReportRetained: report-only enrollment or concrete blocker
+    RecordFinish --> ReportRetained: required native capability missing or concrete blocker
     RecordFinish --> SignOffOwner: older helper requires explicit release
     RecordFinish --> EvaluateRelease: completion includes owner signoff
     SignOffOwner --> EvaluateRelease: supported explicit release
     EvaluateRelease --> ReportRetained: pending proof, owners, pins or native guard
     EvaluateRelease --> ReportRemoved: qualified native removal verified
     EvaluateRelease --> ReportUnknown: incomplete removal or missing readback
-    RecordFinish --> NativeCloseout: explicit finalized manual closeout
+    EvaluateRelease --> NativeCloseout: present checkout, supported proof, all owners released, no pins
     DoTask --> ReportRetained: expected enrollment missing and recovery gates unmet
     DoTask --> RecoverCreationLock: unenrolled creation lock, exact approval and proof
     RecoverCreationLock --> ReportRemoved: recovery and non-force removal verified
