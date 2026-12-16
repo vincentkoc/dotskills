@@ -64,9 +64,14 @@ Create and manage worktrees safely and consistently across projects while avoidi
    Stop creation if the wrapper is unavailable or still refuses the repaired owner.
    Do not substitute an unrestricted raw-Git creation route.
 7. Verify the returned path, managed root, registration, owner, branch, and HEAD.
-   For personal finish, confirm enrollment with `gwt finish-status` before starting work.
+   For personal finish, verify that the successful creation result names this
+   worktree and owner with `retirement_state` set to `enrolled`. If incomplete,
+   confirm with `gwt finish-status --worktree <path> --read-only` before work.
+   On partial failure, inspect the checkout, registration and lock before retrying.
 8. Verify dependency reuse under [Dependency Ownership](#dependency-ownership).
-9. Read `references/task-artifacts.md` before work that retains evidence,
+9. Use scratch when helpful without waiting for approval or announcing each file.
+   Reuse one private ignored directory inside the task worktree when available.
+   Read `references/task-artifacts.md` before work that retains evidence,
    publishes expensive artifacts, or needs a resumable phase/blocker receipt.
 10. For OpenClaw, use its current `AGENTS.md` and native review/release lifecycle
     helpers. Do not override their exact-head or evidence rules here.
@@ -92,6 +97,11 @@ Do not add a new approval requirement for dependency work already authorized by 
 
 Preserve [Codex and Claude history](references/task-artifacts.md#agent-history-is-not-task-scratch);
 task closeout never makes it disposable.
+
+After the last consumer exits, remove your scratch before signoff even when
+the checkout stays. Use `rmdir` for empty parents you created. Git can still
+report an empty ignored directory and block the unattended release inventory.
+Never declare a shared parent disposable to clear that blocker.
 
 Report the exact task-owned path, branch, HEAD, owner, and remaining work.
 Give each task checkout an explicit outcome:

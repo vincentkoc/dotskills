@@ -21,14 +21,18 @@ cache, preserve it. The artifact-disposal rules below do not override this rule.
 
 - Return ordinary audit and discovery results through stdout, stderr, structured
   JSON, or an existing required task-state store.
-- For tasks with a managed worktree, keep reusable task scripts and required
-  restart or continuation output there through its existing source, build, or
-  proof location. Verify disposable output is ignored; eventual disposal does
-  not make platform temp suitable for task continuation.
-- Use run-owned temporary scratch for bounded one-shot payloads or native tool
-  requirements. Preserve fixture, socket/IPC, app/session, and source-capsule
-  contracts; do not redirect global `TMPDIR` to a worktree. Remove task-owned
-  scratch when its consumer finishes.
+- Use files when they simplify the work, including unattended runs. Prefer one
+  private directory inside the task worktree for scripts, logs and tool payloads.
+  Verify once that Git ignores it and the path stays local without symlinks.
+  Reuse it across commands. Keep required continuation output separate in the
+  worktree's existing source, build or proof location.
+- Avoid `/tmp` for routine scratch. When no suitable worktree path exists or
+  a tool requires platform temp, use private `mktemp` or `tempfile` storage.
+  Scope cleanup to its lifetime with a trap or finally block and preserve
+  the exit status. Never create a checkout solely for scratch.
+- Respect fixture, socket/IPC, app/session and source-capsule contracts. Leave
+  global `TMPDIR` alone. After the last consumer exits, clean up your directory
+  before signoff. Remove only empty parents you created with `rmdir`.
 - Create no persistent artifact root unless retention is required or explicitly
   selected.
 - Preserve the original owner, failure, exit status, and user-owned paths when
